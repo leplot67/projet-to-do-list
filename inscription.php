@@ -1,16 +1,9 @@
 <?php
-session_start();
+require __DIR__ . '/auth.php';
+
+require_guest();
 
 require __DIR__ . '/connect.php';
-
-if (isset($_SESSION['user_id'])) {
-    header('Location: liste.php');
-    exit;
-}
-
-if (!isset($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-}
 
 $identifiant = '';
 $erreur = '';
@@ -22,7 +15,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $confirmation = $_POST['confirmation'] ?? '';
     $jeton = $_POST['csrf_token'] ?? '';
 
-    if (!is_string($jeton) || !hash_equals($_SESSION['csrf_token'], $jeton)) {
+    if (!is_valid_csrf_token($jeton)) {
         $erreur = 'Le formulaire a expiré. Veuillez réessayer.';
     } elseif (preg_match('/\A.{1,100}\z/us', $identifiant) !== 1) {
         $erreur = 'Veuillez saisir un identifiant de 1 à 100 caractères.';
@@ -32,30 +25,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $erreur = 'Les deux mots de passe ne correspondent pas.';
     } else {
         $requete = $pdo->prepare(
-            'INSERT INTO utilisateur (identifiant, mdp_hash)
-            SELECT :identifiant, :mdp_hash
-            FROM DUAL
-            WHERE NOT EXISTS (
-                SELECT 1 FROM utilisateur WHERE identifiant = :identifiant_verif
-            )'
+            'INSERT INTO utilisateur (identifiant, mdp_hash) VALUES (:identifiant, :mdp_hash)'
         );
 
-    try {
-        $requete->execute([
-            'identifiant'       => $identifiant,
-            'mdp_hash'          => password_hash($motDePasse, PASSWORD_DEFAULT),
-            'identifiant_verif' => $identifiant,
-        ]);
+        try {
+            $requete->execute([
+                'identifiant' => $identifiant,
+                'mdp_hash' => password_hash($motDePasse, PASSWORD_DEFAULT),
+            ]);
+        } catch (PDOException $exception) {
+            if ($exception->getCode() !== '23000') {
+                throw $exception;
+            }
 
-        if ($requete->rowCount() === 0) {
             $erreur = 'Cet identifiant est déjà utilisé. Choisissez-en un autre.';
         }
-    } catch (PDOException $exception) {
-        if ($exception->getCode() !== '23000') {
-            throw $exception;
-        }
 
-        $erreur = 'Cet identifiant est déjà utilisé. Choisissez-en un autre.';
+        if ($erreur === '') {
+            session_regenerate_id(true);
+            $_SESSION['user_id'] = (int) $pdo->lastInsertId();
+            $_SESSION['identifiant'] = $identifiant;
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+            set_flash_message('Inscription réussie. Bienvenue !', 'success');
+            header('Location: accueil.php', true, 303);
+            exit;
         }
     }
 }
@@ -84,12 +77,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <h1 id="form-title">Créer un compte</h1>
             <p class="form-description">Inscrivez-vous pour organiser vos tâches.</p>
 
+            <?php if (($messageFlash = take_flash_message()) !== null): ?>
+                <p class="flash-message flash-<?= htmlspecialchars($messageFlash['type'] ?? 'info', ENT_QUOTES, 'UTF-8') ?>" role="status">
+                    <?= htmlspecialchars($messageFlash['message'] ?? '', ENT_QUOTES, 'UTF-8') ?>
+                </p>
+            <?php endif; ?>
+
             <?php if ($erreur !== ''): ?>
                 <p class="form-error" role="alert"><?= htmlspecialchars($erreur, ENT_QUOTES, 'UTF-8') ?></p>
             <?php endif; ?>
 
             <form method="post" action="inscription.php">
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
 
                 <label for="identifiant">Identifiant</label>
                 <input

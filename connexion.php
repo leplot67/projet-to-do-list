@@ -1,16 +1,9 @@
 <?php
-session_start();
+require __DIR__ . '/auth.php';
+
+require_guest();
 
 require __DIR__ . '/connect.php';
-
-if (isset($_SESSION['user_id'])) {
-    header('Location: liste.php');
-    exit;
-}
-
-if (!isset($_SESSION['csrf_token'])) {
-    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
-}
 
 $identifiant = '';
 $erreur = '';
@@ -21,15 +14,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     $motDePasse = $_POST['mot_de_passe'] ?? '';
     $jeton = $_POST['csrf_token'] ?? '';
 
-    if (!is_string($jeton) || !hash_equals($_SESSION['csrf_token'], $jeton)) {
+    if (!is_valid_csrf_token($jeton)) {
         $erreur = 'Le formulaire a expiré. Veuillez réessayer.';
     } elseif ($identifiant === '' || !is_string($motDePasse) || $motDePasse === '') {
         $erreur = 'Veuillez renseigner votre identifiant et votre mot de passe.';
     } else {
         $requete = $pdo->prepare(
-            'SELECT id, identifiant, mdp_hash
-            FROM utilisateur
-            WHERE id = (SELECT id FROM utilisateur WHERE identifiant = :identifiant)'
+            'SELECT id, identifiant, mdp_hash FROM utilisateur WHERE identifiant = :identifiant'
         );
         $requete->execute(['identifiant' => $identifiant]);
         $utilisateur = $requete->fetch();
@@ -38,7 +29,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             session_regenerate_id(true);
             $_SESSION['user_id'] = (int) $utilisateur['id'];
             $_SESSION['identifiant'] = $utilisateur['identifiant'];
-            header('Location: liste.php');
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+            set_flash_message('Connexion réussie.', 'success');
+            header('Location: accueil.php', true, 303);
             exit;
         }
 
@@ -70,12 +63,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             <h1 id="form-title">Connexion</h1>
             <p class="form-description">Connectez-vous pour retrouver vos tâches.</p>
 
+            <?php if (($messageFlash = take_flash_message()) !== null): ?>
+                <p class="flash-message flash-<?= htmlspecialchars($messageFlash['type'] ?? 'info', ENT_QUOTES, 'UTF-8') ?>" role="status">
+                    <?= htmlspecialchars($messageFlash['message'] ?? '', ENT_QUOTES, 'UTF-8') ?>
+                </p>
+            <?php endif; ?>
+
             <?php if ($erreur !== ''): ?>
                 <p class="form-error" role="alert"><?= htmlspecialchars($erreur, ENT_QUOTES, 'UTF-8') ?></p>
             <?php endif; ?>
 
             <form method="post" action="connexion.php">
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
 
                 <label for="identifiant">Identifiant</label>
                 <input
