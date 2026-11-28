@@ -232,6 +232,143 @@ body {
     font-weight: 700;
 }
 
+.content-page {
+    width: min(100% - 40px, 1000px);
+    margin: 0 auto;
+    padding: 56px 0 72px;
+}
+
+.content-page h1 {
+    margin: 0;
+    font-size: clamp(2rem, 5vw, 3rem);
+}
+
+.page-description {
+    margin: 12px 0 30px;
+    color: #697386;
+}
+
+.list-grid,
+.task-list {
+    display: grid;
+    gap: 18px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.list-grid {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+}
+
+.list-card,
+.task-card,
+.empty-state {
+    padding: 24px;
+    background: #fff;
+    border: 1px solid #e8eaf1;
+    border-radius: 12px;
+}
+
+.list-card h2,
+.task-card h2 {
+    margin: 0;
+    font-size: 1.2rem;
+}
+
+.list-card h2 a {
+    color: #172033;
+    text-decoration: none;
+}
+
+.list-card h2 a:hover {
+    color: #5145cd;
+}
+
+.list-card > p,
+.task-card > p {
+    color: #697386;
+    line-height: 1.6;
+}
+
+.progress-label {
+    display: flex;
+    justify-content: space-between;
+    margin: 20px 0 8px;
+    color: #4b5568;
+    font-size: 0.9rem;
+}
+
+.progress-track {
+    height: 9px;
+    overflow: hidden;
+    background: #e8eaf1;
+    border-radius: 99px;
+}
+
+.progress-track span {
+    display: block;
+    height: 100%;
+    background: #5145cd;
+    border-radius: inherit;
+}
+
+.back-link {
+    display: inline-block;
+    margin-bottom: 24px;
+    color: #5145cd;
+    font-weight: 700;
+    text-decoration: none;
+}
+
+.task-card {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.task-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.task-badges {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.badge {
+    padding: 5px 9px;
+    color: #354393;
+    background: #f0efff;
+    border-radius: 99px;
+    font-size: 0.82rem;
+    white-space: nowrap;
+}
+
+.badge-priority {
+    color: #754d14;
+    background: #fff5df;
+}
+
+.task-deadline {
+    margin-bottom: 0;
+    font-size: 0.9rem;
+}
+
+.empty-state {
+    margin-top: 24px;
+    color: #697386;
+    line-height: 1.6;
+}
+
+.empty-state .button {
+    margin-top: 8px;
+}
+
 @media (max-width: 520px) {
     .site-header {
         align-items: flex-start;
@@ -252,5 +389,14 @@ body {
 
     .form-card {
         padding: 28px 22px;
+    }
+
+    .content-page {
+        width: min(100% - 28px, 1000px);
+        padding-top: 36px;
+    }
+
+    .task-heading {
+        flex-direction: column;
     }
 }

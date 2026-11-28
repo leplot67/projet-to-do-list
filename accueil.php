@@ -40,7 +40,7 @@ $estConnecte = isset($_SESSION['user_id']);
         <?php if ($estConnecte): ?>
             <h1>Bonjour, <?= htmlspecialchars($_SESSION['identifiant'] ?? '', ENT_QUOTES, 'UTF-8') ?> !</h1>
             <p class="hero-description">Content de vous revoir. Retrouvez votre espace et organisez vos tâches.</p>
-            <a class="button" href="liste.php">Voir mes tâches</a>
+            <a class="button" href="liste.php">Mes listes</a>
         <?php else: ?>
             <h1>Vos tâches, en toute simplicité.</h1>
             <p class="hero-description">
