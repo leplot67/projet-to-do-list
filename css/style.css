@@ -233,19 +233,78 @@ body {
 }
 
 .content-page {
-    width: min(100% - 40px, 1000px);
+    width: min(100% - 40px, 1080px);
     margin: 0 auto;
-    padding: 56px 0 72px;
+    padding: 48px 0 72px;
 }
 
 .content-page h1 {
     margin: 0;
     font-size: clamp(2rem, 5vw, 3rem);
+    line-height: 1.12;
+}
+
+.page-heading {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 24px;
+    margin-bottom: 30px;
+    padding: 30px 34px;
+    background: linear-gradient(120deg, #fff 25%, #f0efff 100%);
+    border: 1px solid #e8eaf1;
+    border-radius: 16px;
+    box-shadow: 0 12px 32px rgba(23, 32, 51, 0.045);
+}
+
+.page-heading .eyebrow {
+    margin-bottom: 10px;
+}
+
+.page-heading .page-description {
+    margin: 12px 0 0;
+}
+
+.page-heading-detail {
+    align-items: center;
+}
+
+.page-heading-detail > div {
+    min-width: 0;
+}
+
+.page-heading h1 {
+    overflow-wrap: anywhere;
 }
 
 .page-description {
-    margin: 12px 0 30px;
+    margin: 12px 0 26px;
     color: #697386;
+    font-size: 1rem;
+    line-height: 1.6;
+}
+
+.heading-count {
+    display: flex;
+    min-width: 100px;
+    flex-direction: column;
+    align-items: center;
+    padding: 14px 20px;
+    color: #5145cd;
+    background: #fff;
+    border: 1px solid #e4e1ff;
+    border-radius: 12px;
+}
+
+.heading-count strong {
+    font-size: 1.7rem;
+    line-height: 1.1;
+}
+
+.heading-count span {
+    margin-top: 4px;
+    color: #697386;
+    font-size: 0.85rem;
 }
 
 .list-grid,
@@ -258,7 +317,8 @@ body {
 }
 
 .list-grid {
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+    align-items: stretch;
 }
 
 .list-card,
@@ -267,18 +327,21 @@ body {
     padding: 24px;
     background: #fff;
     border: 1px solid #e8eaf1;
-    border-radius: 12px;
+    border-radius: 14px;
+    box-shadow: 0 10px 28px rgba(23, 32, 51, 0.04);
 }
 
 .list-card h2,
 .task-card h2 {
     margin: 0;
-    font-size: 1.2rem;
+    font-size: 1.18rem;
+    line-height: 1.4;
 }
 
 .list-card h2 a {
     color: #172033;
     text-decoration: none;
+    transition: color 0.15s ease;
 }
 
 .list-card h2 a:hover {
@@ -291,16 +354,79 @@ body {
     line-height: 1.6;
 }
 
+.list-card {
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.list-card-heading {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.list-card-heading h2 {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.list-card-actions {
+    display: flex;
+    width: 144px;
+    flex-shrink: 0;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.list-card-actions .small-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 38px;
+    text-align: center;
+    text-decoration: none;
+    white-space: normal;
+}
+
+.rename-details summary {
+    list-style: none;
+}
+
+.rename-details summary::-webkit-details-marker {
+    display: none;
+}
+
+.rename-toggle {
+    width: 100%;
+}
+
+.rename-form {
+    align-items: stretch;
+    flex-direction: column;
+}
+
+.list-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 14px 32px rgba(23, 32, 51, 0.08);
+}
+
+.list-card-summary {
+    margin: 8px 0 0;
+    font-size: 0.92rem;
+}
+
 .progress-label {
     display: flex;
     justify-content: space-between;
-    margin: 20px 0 8px;
+    margin: 20px 0 9px;
     color: #4b5568;
     font-size: 0.9rem;
 }
 
 .progress-track {
-    height: 9px;
+    height: 10px;
     overflow: hidden;
     background: #e8eaf1;
     border-radius: 99px;
@@ -315,16 +441,21 @@ body {
 
 .back-link {
     display: inline-block;
-    margin-bottom: 24px;
+    margin-bottom: 16px;
     color: #5145cd;
     font-weight: 700;
     text-decoration: none;
 }
 
+.back-link:hover {
+    color: #4035b2;
+}
+
 .task-card {
     display: flex;
     flex-direction: column;
-    gap: 10px;
+    gap: 14px;
+    padding: 22px 24px;
 }
 
 .task-heading {
@@ -336,12 +467,25 @@ body {
 
 .task-badges {
     display: flex;
+    align-items: center;
     flex-wrap: wrap;
+    justify-content: flex-end;
     gap: 8px;
 }
 
+.task-meta-label {
+    color: #697386;
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+}
+
 .badge {
-    padding: 5px 9px;
+    display: inline-flex;
+    align-items: center;
+    min-height: 28px;
+    padding: 5px 10px;
     color: #354393;
     background: #f0efff;
     border-radius: 99px;
@@ -352,6 +496,45 @@ body {
 .badge-priority {
     color: #754d14;
     background: #fff5df;
+}
+
+.status-terminee,
+.priority-basse {
+    color: #17613a;
+    background: #eaf8ef;
+}
+
+.status-en_cours,
+.priority-haute {
+    color: #9c4a18;
+    background: #fff1e6;
+}
+
+.status-a_faire,
+.priority-moyenne {
+    color: #354393;
+    background: #f0efff;
+}
+
+.status-badge::before {
+    width: 7px;
+    height: 7px;
+    margin-right: 7px;
+    background: currentColor;
+    border-radius: 50%;
+    content: "";
+}
+
+.task-card-status-a_faire {
+    border-left: 4px solid #7068cb;
+}
+
+.task-card-status-en_cours {
+    border-left: 4px solid #d97724;
+}
+
+.task-card-status-terminee {
+    border-left: 4px solid #2c9660;
 }
 
 .task-deadline {
@@ -367,6 +550,136 @@ body {
 
 .empty-state .button {
     margin-top: 8px;
+}
+
+.manage-panel {
+    margin: 20px 0;
+    padding: 22px 24px;
+    background: #fff;
+    border: 1px solid #e8eaf1;
+    border-radius: 14px;
+    box-shadow: 0 10px 28px rgba(23, 32, 51, 0.04);
+}
+
+.manage-panel h2 {
+    margin: 0 0 14px;
+    font-size: 1.1rem;
+}
+
+.manage-panel details summary {
+    color: #5145cd;
+    font-weight: 700;
+    cursor: pointer;
+}
+
+.manage-form {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin: 12px 0 0;
+}
+
+.manage-form input,
+.manage-form select {
+    min-width: 0;
+    min-height: 42px;
+    padding: 10px 12px;
+    color: #172033;
+    background: #fff;
+    border: 1px solid #d9deea;
+    border-radius: 8px;
+    font: inherit;
+}
+
+.manage-form input:focus,
+.manage-form select:focus {
+    border-color: #5145cd;
+    outline: 3px solid rgba(81, 69, 205, 0.14);
+}
+
+.manage-form input[type="text"] {
+    flex: 1;
+}
+
+.small-button,
+.danger-button {
+    padding: 10px 14px;
+    color: #fff;
+    background: #5145cd;
+    border: 0;
+    border-radius: 8px;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    white-space: nowrap;
+}
+
+.small-button:hover {
+    background: #4035b2;
+}
+
+.danger-button {
+    background: #a83232;
+}
+
+.danger-button:hover {
+    background: #862626;
+}
+
+.list-management {
+    display: grid;
+    gap: 10px;
+    margin-top: auto;
+    padding-top: 18px;
+}
+
+.list-management .manage-form {
+    align-items: stretch;
+}
+
+.list-management .danger-button {
+    color: #a83232;
+    background: #fff1f1;
+    border: 1px solid #f3cccc;
+}
+
+.list-management .danger-button:hover {
+    background: #ffe4e4;
+}
+
+.task-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    padding-top: 14px;
+    border-top: 1px solid #e8eaf1;
+}
+
+.task-actions .manage-form {
+    margin: 0;
+}
+
+.task-actions .danger-button {
+    color: #a83232;
+    background: #fff1f1;
+    border: 1px solid #f3cccc;
+}
+
+.task-actions .danger-button:hover {
+    background: #ffe4e4;
+}
+
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
 }
 
 @media (max-width: 520px) {
@@ -392,11 +705,39 @@ body {
     }
 
     .content-page {
-        width: min(100% - 28px, 1000px);
+        width: min(100% - 28px, 1080px);
         padding-top: 36px;
+    }
+
+    .page-heading {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 18px;
+        padding: 24px 22px;
+    }
+
+    .page-heading-detail {
+        flex-direction: row;
+        align-items: center;
     }
 
     .task-heading {
         flex-direction: column;
+    }
+
+    .task-badges {
+        justify-content: flex-start;
+    }
+
+    .manage-form,
+    .task-actions {
+        align-items: stretch;
+        flex-direction: column;
+    }
+
+    .manage-form input,
+    .manage-form select,
+    .manage-form button {
+        width: 100%;
     }
 }
