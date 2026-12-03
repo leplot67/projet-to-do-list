@@ -3,7 +3,7 @@ try {
     $pdo = new PDO(
         "mysql:host=localhost;dbname=to_do_list;charset=utf8mb4",
         "root",
-        "1234",
+        "",
         [
             PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,

@@ -101,6 +101,122 @@ body {
     line-height: 1.7;
 }
 
+.dashboard {
+    width: min(100%, 900px);
+    margin-top: 44px;
+}
+
+.dashboard h2 {
+    margin: 0 0 18px;
+    font-size: 1.35rem;
+}
+
+.dashboard-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+    gap: 14px;
+}
+
+.dashboard-card {
+    display: flex;
+    min-height: 118px;
+    flex-direction: column;
+    justify-content: center;
+    gap: 10px;
+    padding: 20px;
+    background: #fff;
+    border: 1px solid #e8eaf1;
+    border-top: 4px solid #5145cd;
+    border-radius: 12px;
+    box-shadow: 0 10px 28px rgba(23, 32, 51, 0.04);
+    text-align: left;
+}
+
+.dashboard-card span {
+    color: #697386;
+    font-size: 0.95rem;
+}
+
+.dashboard-card strong {
+    color: #172033;
+    font-size: 2rem;
+    line-height: 1;
+}
+
+.dashboard-card-todo {
+    border-top-color: #d98b22;
+}
+
+.dashboard-card-progress {
+    border-top-color: #5145cd;
+}
+
+.dashboard-card-done {
+    border-top-color: #258153;
+}
+
+.upcoming-tasks {
+    margin-top: 32px;
+    text-align: left;
+}
+
+.upcoming-tasks h2 {
+    margin-bottom: 14px;
+}
+
+.upcoming-task-list {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.upcoming-task {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 16px 18px;
+    background: #fff;
+    border: 1px solid #e8eaf1;
+    border-radius: 10px;
+    text-align: left;
+}
+
+.upcoming-task h3 {
+    margin: 0;
+    font-size: 1rem;
+}
+
+.upcoming-task a {
+    display: inline-block;
+    margin-top: 5px;
+    color: #5145cd;
+    font-size: 0.9rem;
+    text-decoration: none;
+}
+
+.upcoming-task a:hover {
+    text-decoration: underline;
+}
+
+.upcoming-task-deadline {
+    flex-shrink: 0;
+    color: #697386;
+    font-size: 0.9rem;
+}
+
+.upcoming-tasks-empty {
+    margin: 0;
+    padding: 18px;
+    color: #697386;
+    background: #fff;
+    border: 1px solid #e8eaf1;
+    border-radius: 10px;
+    text-align: center;
+}
+
 .flash-message {
     width: min(100%, 560px);
     margin: 0 0 28px;
@@ -601,6 +717,23 @@ body {
     flex: 1;
 }
 
+.filter-panel .manage-form {
+    flex-wrap: wrap;
+}
+
+.filter-panel .manage-form label {
+    color: #4b5568;
+    font-weight: 700;
+}
+
+.filter-panel .manage-form select {
+    min-width: 190px;
+}
+
+.filter-panel .small-button {
+    text-decoration: none;
+}
+
 .small-button,
 .danger-button {
     padding: 10px 14px;
@@ -739,5 +872,11 @@ body {
     .manage-form select,
     .manage-form button {
         width: 100%;
+    }
+
+    .upcoming-task {
+        align-items: flex-start;
+        flex-direction: column;
+        gap: 8px;
     }
 }

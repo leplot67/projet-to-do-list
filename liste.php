@@ -16,10 +16,40 @@ function lire_id_positif($valeur): ?int
     return $id === false ? null : $id;
 }
 
+function lire_date_valide($valeur): ?string
+{
+    if (!is_string($valeur) || preg_match('/\A\d{4}-\d{2}-\d{2}\z/', $valeur) !== 1) {
+        return null;
+    }
+
+    [$annee, $mois, $jour] = array_map('intval', explode('-', $valeur));
+
+    return $annee >= 1000 && $annee <= 9999 && checkdate($mois, $jour, $annee)
+        ? $valeur
+        : null;
+}
+
 function rediriger_apres_operation(string $message, string $type = 'success', ?int $listeId = null): void
 {
     set_flash_message($message, $type);
     $destination = $listeId === null ? 'liste.php' : 'liste.php?id=' . $listeId;
+    if ($listeId !== null) {
+        $filtres = [];
+        foreach (['filtre_statut', 'filtre_priorite'] as $nomFiltre) {
+            $valeurFiltre = $_GET[$nomFiltre] ?? $_POST[$nomFiltre] ?? null;
+            if (is_string($valeurFiltre) && $valeurFiltre !== '' && $valeurFiltre !== 'toutes') {
+                $filtres[] = rawurlencode($nomFiltre) . '=' . rawurlencode($valeurFiltre);
+            }
+        }
+        if ($filtres !== []) {
+            $destination .= '&' . implode('&', $filtres);
+        }
+    } else {
+        $filtreListeRedirection = $_GET['filtre_liste'] ?? $_POST['filtre_liste'] ?? null;
+        if (is_string($filtreListeRedirection) && $filtreListeRedirection !== '' && $filtreListeRedirection !== 'toutes') {
+            $destination .= '?filtre_liste=' . rawurlencode($filtreListeRedirection);
+        }
+    }
     header('Location: ' . $destination, true, 303);
     exit;
 }
@@ -115,7 +145,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         rediriger_apres_operation('Le nom de la liste a été modifié.', 'success', $listeIdPost);
     }
 
-    if (in_array($action, ['ajouter_tache', 'supprimer_tache', 'modifier_statut'], true)) {
+    if (in_array($action, ['ajouter_tache', 'supprimer_tache', 'modifier_statut', 'modifier_echeance'], true)) {
         $tacheId = lire_id_positif($_POST['tache_id'] ?? null);
 
         if ($listeIdPost === null || ($action !== 'ajouter_tache' && $tacheId === null)) {
@@ -126,6 +156,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $titre = $_POST['titre'] ?? null;
             $titre = is_string($titre) ? trim($titre) : '';
             $priorite = $_POST['priorite'] ?? null;
+            $echeance = lire_date_valide($_POST['echeance'] ?? null);
 
             if ($titre === '') {
                 rediriger_apres_operation('Le titre de la tâche ne peut pas être vide.', 'error', $listeIdPost);
@@ -136,16 +167,20 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             if (!is_string($priorite) || !in_array($priorite, ['basse', 'moyenne', 'haute'], true)) {
                 rediriger_apres_operation('La priorité sélectionnée est invalide.', 'error', $listeIdPost);
             }
+            if ($echeance === null) {
+                rediriger_apres_operation('Veuillez renseigner une date d’échéance valide.', 'error', $listeIdPost);
+            }
 
             $requete = $pdo->prepare(
-                'INSERT INTO tache (liste_id, titre, priorite)
-                 SELECT l.id, :titre, :priorite
+                'INSERT INTO tache (liste_id, titre, priorite, echeance)
+                 SELECT l.id, :titre, :priorite, :echeance
                  FROM liste l
                  WHERE l.id = :liste_id AND l.utilisateur_id = :utilisateur_id'
             );
             $requete->execute([
                 'titre' => $titre,
                 'priorite' => $priorite,
+                'echeance' => $echeance,
                 'liste_id' => $listeIdPost,
                 'utilisateur_id' => $utilisateurId,
             ]);
@@ -155,6 +190,49 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             }
 
             rediriger_apres_operation('La tâche a été ajoutée.', 'success', $listeIdPost);
+        }
+
+        if ($action === 'modifier_echeance') {
+            $echeance = lire_date_valide($_POST['echeance'] ?? null);
+            if ($echeance === null) {
+                rediriger_apres_operation('Veuillez renseigner une date d’échéance valide.', 'error', $listeIdPost);
+            }
+
+            $requete = $pdo->prepare(
+                'UPDATE tache AS t
+                 INNER JOIN liste AS l ON l.id = t.liste_id
+                 SET t.echeance = :echeance
+                 WHERE t.id = :tache_id
+                   AND t.liste_id = :liste_id
+                   AND l.utilisateur_id = :utilisateur_id'
+            );
+            $requete->execute([
+                'echeance' => $echeance,
+                'tache_id' => $tacheId,
+                'liste_id' => $listeIdPost,
+                'utilisateur_id' => $utilisateurId,
+            ]);
+
+            if ($requete->rowCount() === 0) {
+                $verification = $pdo->prepare(
+                    'SELECT t.id
+                     FROM tache AS t
+                     INNER JOIN liste AS l ON l.id = t.liste_id
+                     WHERE t.id = :tache_id
+                       AND t.liste_id = :liste_id
+                       AND l.utilisateur_id = :utilisateur_id'
+                );
+                $verification->execute([
+                    'tache_id' => $tacheId,
+                    'liste_id' => $listeIdPost,
+                    'utilisateur_id' => $utilisateurId,
+                ]);
+                if ($verification->fetch() === false) {
+                    rediriger_apres_operation('Tâche introuvable ou accès refusé.', 'error', $listeIdPost);
+                }
+            }
+
+            rediriger_apres_operation('La date d’échéance a été modifiée.', 'success', $listeIdPost);
         }
 
         if ($action === 'supprimer_tache') {
@@ -228,6 +306,19 @@ $messageFlash = take_flash_message();
 $estDetail = array_key_exists('id', $_GET);
 $liste = null;
 $taches = [];
+$filtreStatut = is_string($_GET['filtre_statut'] ?? null) ? $_GET['filtre_statut'] : 'toutes';
+$filtrePriorite = is_string($_GET['filtre_priorite'] ?? null) ? $_GET['filtre_priorite'] : 'toutes';
+$filtreListe = is_string($_GET['filtre_liste'] ?? null) ? $_GET['filtre_liste'] : 'toutes';
+
+if (!in_array($filtreStatut, ['toutes', 'a_faire', 'en_cours', 'terminee'], true)) {
+    $filtreStatut = 'toutes';
+}
+if (!in_array($filtrePriorite, ['toutes', 'basse', 'moyenne', 'haute'], true)) {
+    $filtrePriorite = 'toutes';
+}
+if (!in_array($filtreListe, ['toutes', 'a_faire', 'en_cours', 'terminee', 'importantes'], true)) {
+    $filtreListe = 'toutes';
+}
 
 if ($estDetail) {
     $listeId = lire_id_positif($_GET['id']);
@@ -248,13 +339,21 @@ if ($estDetail) {
             $liste = null;
             http_response_code(404);
         } else {
-            $requete = $pdo->prepare(
-                'SELECT id, titre, description, priorite, statut, echeance
-                 FROM tache
-                 WHERE liste_id = :liste_id
-                 ORDER BY id'
-            );
-            $requete->execute(['liste_id' => $listeId]);
+            $sqlTaches = 'SELECT id, titre, description, priorite, statut, echeance
+                          FROM tache
+                          WHERE liste_id = :liste_id';
+            $parametresTaches = ['liste_id' => $listeId];
+            if ($filtreStatut !== 'toutes') {
+                $sqlTaches .= ' AND statut = :statut';
+                $parametresTaches['statut'] = $filtreStatut;
+            }
+            if ($filtrePriorite !== 'toutes') {
+                $sqlTaches .= ' AND priorite = :priorite';
+                $parametresTaches['priorite'] = $filtrePriorite;
+            }
+            $sqlTaches .= ' ORDER BY id';
+            $requete = $pdo->prepare($sqlTaches);
+            $requete->execute($parametresTaches);
             $taches = $requete->fetchAll();
         }
     }
@@ -263,15 +362,26 @@ if ($estDetail) {
 $estIntrouvable = $estDetail && ($liste === null);
 
 if (!$estDetail) {
-    $requete = $pdo->prepare(
-        'SELECT l.id, l.nom, COUNT(t.id) AS nombre_taches,
-                COALESCE(SUM(CASE WHEN t.statut = \'terminee\' THEN 1 ELSE 0 END), 0) AS taches_terminees
-         FROM liste l
-         LEFT JOIN tache t ON t.liste_id = l.id
-         WHERE l.utilisateur_id = :utilisateur_id
-         GROUP BY l.id, l.nom
-         ORDER BY l.id'
-    );
+    $sqlListes = 'SELECT l.id, l.nom, COUNT(t.id) AS nombre_taches,
+                         COALESCE(SUM(CASE WHEN t.statut = \'terminee\' THEN 1 ELSE 0 END), 0) AS taches_terminees,
+                         COALESCE(SUM(CASE WHEN t.statut = \'en_cours\' THEN 1 ELSE 0 END), 0) AS taches_en_cours,
+                         COALESCE(SUM(CASE WHEN t.statut = \'a_faire\' THEN 1 ELSE 0 END), 0) AS taches_a_faire,
+                         COALESCE(SUM(CASE WHEN t.priorite = \'haute\' THEN 1 ELSE 0 END), 0) AS taches_importantes
+                  FROM liste l
+                  LEFT JOIN tache t ON t.liste_id = l.id
+                  WHERE l.utilisateur_id = :utilisateur_id
+                  GROUP BY l.id, l.nom';
+    if ($filtreListe === 'terminee') {
+        $sqlListes .= ' HAVING COUNT(t.id) > 0 AND SUM(CASE WHEN t.statut = \'terminee\' THEN 1 ELSE 0 END) = COUNT(t.id)';
+    } elseif ($filtreListe === 'en_cours') {
+        $sqlListes .= ' HAVING SUM(CASE WHEN t.statut = \'en_cours\' THEN 1 ELSE 0 END) > 0';
+    } elseif ($filtreListe === 'a_faire') {
+        $sqlListes .= ' HAVING SUM(CASE WHEN t.statut = \'a_faire\' THEN 1 ELSE 0 END) > 0';
+    } elseif ($filtreListe === 'importantes') {
+        $sqlListes .= ' HAVING SUM(CASE WHEN t.priorite = \'haute\' THEN 1 ELSE 0 END) > 0';
+    }
+    $sqlListes .= ' ORDER BY l.id';
+    $requete = $pdo->prepare($sqlListes);
     $requete->execute(['utilisateur_id' => $utilisateurId]);
     $listes = $requete->fetchAll();
 }
@@ -344,6 +454,8 @@ $libellesPriorite = [
                         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
                         <input type="hidden" name="action" value="modifier_liste">
                         <input type="hidden" name="liste_id" value="<?= (int) $liste['id'] ?>">
+                        <input type="hidden" name="filtre_statut" value="<?= htmlspecialchars($filtreStatut, ENT_QUOTES, 'UTF-8') ?>">
+                        <input type="hidden" name="filtre_priorite" value="<?= htmlspecialchars($filtrePriorite, ENT_QUOTES, 'UTF-8') ?>">
                         <label class="visually-hidden" for="modifier-liste-titre">Nouveau nom de la liste</label>
                         <input id="modifier-liste-titre" type="text" name="titre" maxlength="100" value="<?= htmlspecialchars($liste['nom'], ENT_QUOTES, 'UTF-8') ?>" required>
                         <button class="small-button" type="submit">Enregistrer</button>
@@ -353,6 +465,8 @@ $libellesPriorite = [
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
                     <input type="hidden" name="action" value="supprimer_liste">
                     <input type="hidden" name="liste_id" value="<?= (int) $liste['id'] ?>">
+                    <input type="hidden" name="filtre_statut" value="<?= htmlspecialchars($filtreStatut, ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="filtre_priorite" value="<?= htmlspecialchars($filtrePriorite, ENT_QUOTES, 'UTF-8') ?>">
                     <button class="danger-button" type="submit">Supprimer cette liste et ses tâches</button>
                 </form>
             </section>
@@ -363,6 +477,8 @@ $libellesPriorite = [
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
                     <input type="hidden" name="action" value="ajouter_tache">
                     <input type="hidden" name="liste_id" value="<?= (int) $liste['id'] ?>">
+                    <input type="hidden" name="filtre_statut" value="<?= htmlspecialchars($filtreStatut, ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="filtre_priorite" value="<?= htmlspecialchars($filtrePriorite, ENT_QUOTES, 'UTF-8') ?>">
                     <label class="visually-hidden" for="nouvelle-tache-titre">Titre de la tâche</label>
                     <input id="nouvelle-tache-titre" type="text" name="titre" maxlength="255" placeholder="Titre de la tâche" required>
                     <label class="visually-hidden" for="nouvelle-tache-priorite">Priorité</label>
@@ -371,13 +487,40 @@ $libellesPriorite = [
                         <option value="moyenne" selected>Moyenne</option>
                         <option value="haute">Haute</option>
                     </select>
+                    <label class="visually-hidden" for="nouvelle-tache-echeance">Date d’échéance</label>
+                    <input id="nouvelle-tache-echeance" type="date" name="echeance" required>
                     <button class="small-button" type="submit">Ajouter</button>
+                </form>
+            </section>
+
+            <section class="manage-panel filter-panel" aria-labelledby="filter-task-title">
+                <h2 id="filter-task-title">Filtrer les tâches</h2>
+                <form class="manage-form" method="get" action="liste.php">
+                    <input type="hidden" name="id" value="<?= (int) $liste['id'] ?>">
+                    <label for="filtre-tache-statut">État</label>
+                    <select id="filtre-tache-statut" name="filtre_statut">
+                        <option value="toutes" <?= $filtreStatut === 'toutes' ? 'selected' : '' ?>>Tous les états</option>
+                        <?php foreach ($libellesStatut as $valeurStatut => $libelleStatut): ?>
+                            <option value="<?= htmlspecialchars($valeurStatut, ENT_QUOTES, 'UTF-8') ?>" <?= $filtreStatut === $valeurStatut ? 'selected' : '' ?>><?= htmlspecialchars($libelleStatut, ENT_QUOTES, 'UTF-8') ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <label for="filtre-tache-priorite">Priorité</label>
+                    <select id="filtre-tache-priorite" name="filtre_priorite">
+                        <option value="toutes" <?= $filtrePriorite === 'toutes' ? 'selected' : '' ?>>Toutes les priorités</option>
+                        <?php foreach ($libellesPriorite as $valeurPriorite => $libellePriorite): ?>
+                            <option value="<?= htmlspecialchars($valeurPriorite, ENT_QUOTES, 'UTF-8') ?>" <?= $filtrePriorite === $valeurPriorite ? 'selected' : '' ?>><?= htmlspecialchars($libellePriorite, ENT_QUOTES, 'UTF-8') ?></option>
+                        <?php endforeach; ?>
+                    </select>
+                    <button class="small-button" type="submit">Filtrer</button>
+                    <?php if ($filtreStatut !== 'toutes' || $filtrePriorite !== 'toutes'): ?>
+                        <a class="small-button" href="liste.php?id=<?= (int) $liste['id'] ?>">Réinitialiser</a>
+                    <?php endif; ?>
                 </form>
             </section>
 
             <?php if ($taches === []): ?>
                 <section class="empty-state">
-                    <p>Cette liste ne contient pas encore de tâches.</p>
+                    <p><?= ($filtreStatut !== 'toutes' || $filtrePriorite !== 'toutes') ? 'Aucune tâche ne correspond à ces filtres.' : 'Cette liste ne contient pas encore de tâches.' ?></p>
                 </section>
             <?php else: ?>
                 <ul class="task-list">
@@ -397,13 +540,28 @@ $libellesPriorite = [
                             <?php endif; ?>
                             <?php if ($tache['echeance'] !== null): ?>
                                 <p class="task-deadline">Échéance : <?= htmlspecialchars($tache['echeance'], ENT_QUOTES, 'UTF-8') ?></p>
+                            <?php else: ?>
+                                <p class="task-deadline">Aucune échéance définie.</p>
                             <?php endif; ?>
                             <div class="task-actions">
+                                <form class="manage-form deadline-form" method="post" action="liste.php?id=<?= (int) $liste['id'] ?>">
+                                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
+                                    <input type="hidden" name="action" value="modifier_echeance">
+                                    <input type="hidden" name="liste_id" value="<?= (int) $liste['id'] ?>">
+                                    <input type="hidden" name="tache_id" value="<?= (int) $tache['id'] ?>">
+                                    <input type="hidden" name="filtre_statut" value="<?= htmlspecialchars($filtreStatut, ENT_QUOTES, 'UTF-8') ?>">
+                                    <input type="hidden" name="filtre_priorite" value="<?= htmlspecialchars($filtrePriorite, ENT_QUOTES, 'UTF-8') ?>">
+                                    <label class="visually-hidden" for="echeance-tache-<?= (int) $tache['id'] ?>">Modifier la date d’échéance</label>
+                                    <input id="echeance-tache-<?= (int) $tache['id'] ?>" type="date" name="echeance" value="<?= htmlspecialchars($tache['echeance'] ?? '', ENT_QUOTES, 'UTF-8') ?>" required>
+                                    <button class="small-button" type="submit">Enregistrer l’échéance</button>
+                                </form>
                                 <form class="manage-form" method="post" action="liste.php?id=<?= (int) $liste['id'] ?>">
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
                                     <input type="hidden" name="action" value="modifier_statut">
                                     <input type="hidden" name="liste_id" value="<?= (int) $liste['id'] ?>">
                                     <input type="hidden" name="tache_id" value="<?= (int) $tache['id'] ?>">
+                                    <input type="hidden" name="filtre_statut" value="<?= htmlspecialchars($filtreStatut, ENT_QUOTES, 'UTF-8') ?>">
+                                    <input type="hidden" name="filtre_priorite" value="<?= htmlspecialchars($filtrePriorite, ENT_QUOTES, 'UTF-8') ?>">
                                     <label class="visually-hidden" for="statut-tache-<?= (int) $tache['id'] ?>">Statut de la tâche</label>
                                     <select id="statut-tache-<?= (int) $tache['id'] ?>" name="statut">
                                         <?php foreach ($libellesStatut as $valeurStatut => $libelleStatut): ?>
@@ -417,6 +575,8 @@ $libellesPriorite = [
                                     <input type="hidden" name="action" value="supprimer_tache">
                                     <input type="hidden" name="liste_id" value="<?= (int) $liste['id'] ?>">
                                     <input type="hidden" name="tache_id" value="<?= (int) $tache['id'] ?>">
+                                    <input type="hidden" name="filtre_statut" value="<?= htmlspecialchars($filtreStatut, ENT_QUOTES, 'UTF-8') ?>">
+                                    <input type="hidden" name="filtre_priorite" value="<?= htmlspecialchars($filtrePriorite, ENT_QUOTES, 'UTF-8') ?>">
                                     <button class="danger-button" type="submit">Supprimer</button>
                                 </form>
                             </div>
@@ -438,15 +598,34 @@ $libellesPriorite = [
                 <form class="manage-form" method="post" action="liste.php">
                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
                     <input type="hidden" name="action" value="creer_liste">
+                    <input type="hidden" name="filtre_liste" value="<?= htmlspecialchars($filtreListe, ENT_QUOTES, 'UTF-8') ?>">
                     <label class="visually-hidden" for="nouvelle-liste-titre">Nom de la liste</label>
                     <input id="nouvelle-liste-titre" type="text" name="titre" maxlength="100" placeholder="Nom de la liste" required>
                     <button class="small-button" type="submit">Créer</button>
                 </form>
             </section>
 
+            <section class="manage-panel filter-panel" aria-labelledby="filter-list-title">
+                <h2 id="filter-list-title">Filtrer les listes</h2>
+                <form class="manage-form" method="get" action="liste.php">
+                    <label for="filtre-liste">Afficher</label>
+                    <select id="filtre-liste" name="filtre_liste">
+                        <option value="toutes" <?= $filtreListe === 'toutes' ? 'selected' : '' ?>>Toutes les listes</option>
+                        <option value="a_faire" <?= $filtreListe === 'a_faire' ? 'selected' : '' ?>>À faire</option>
+                        <option value="en_cours" <?= $filtreListe === 'en_cours' ? 'selected' : '' ?>>En cours</option>
+                        <option value="terminee" <?= $filtreListe === 'terminee' ? 'selected' : '' ?>>Terminées</option>
+                        <option value="importantes" <?= $filtreListe === 'importantes' ? 'selected' : '' ?>>Importantes</option>
+                    </select>
+                    <button class="small-button" type="submit">Filtrer</button>
+                    <?php if ($filtreListe !== 'toutes'): ?>
+                        <a class="small-button" href="liste.php">Réinitialiser</a>
+                    <?php endif; ?>
+                </form>
+            </section>
+
             <?php if ($listes === []): ?>
                 <section class="empty-state">
-                    <p>Vous n’avez pas encore de liste.</p>
+                    <p><?= $filtreListe !== 'toutes' ? 'Aucune liste ne correspond à ce filtre.' : 'Vous n’avez pas encore de liste.' ?></p>
                 </section>
             <?php else: ?>
                 <ul class="list-grid">
@@ -467,6 +646,7 @@ $libellesPriorite = [
                                             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
                                             <input type="hidden" name="action" value="modifier_liste">
                                             <input type="hidden" name="liste_id" value="<?= (int) $item['id'] ?>">
+                                            <input type="hidden" name="filtre_liste" value="<?= htmlspecialchars($filtreListe, ENT_QUOTES, 'UTF-8') ?>">
                                             <label class="visually-hidden" for="renommer-liste-<?= (int) $item['id'] ?>">Nouveau nom de la liste</label>
                                             <input id="renommer-liste-<?= (int) $item['id'] ?>" type="text" name="titre" maxlength="100" value="<?= htmlspecialchars($item['nom'], ENT_QUOTES, 'UTF-8') ?>" required>
                                             <button class="small-button" type="submit">Enregistrer</button>
@@ -487,6 +667,7 @@ $libellesPriorite = [
                                     <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(csrf_token(), ENT_QUOTES, 'UTF-8') ?>">
                                     <input type="hidden" name="action" value="supprimer_liste">
                                     <input type="hidden" name="liste_id" value="<?= (int) $item['id'] ?>">
+                                    <input type="hidden" name="filtre_liste" value="<?= htmlspecialchars($filtreListe, ENT_QUOTES, 'UTF-8') ?>">
                                     <button class="danger-button" type="submit">Supprimer la liste</button>
                                 </form>
                             </div>
